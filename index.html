@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🥷 NINJA HANDS</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #video {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    opacity: 0;
+  }
+
+  #landmark-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transform: scaleX(-1);
+  }
+
+  #effect-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  #hud {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #title {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: clamp(20px, 4vw, 36px);
+    font-weight: 900;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow:
+      0 0 10px #a855f7,
+      0 0 20px #a855f7,
+      0 0 40px #7c3aed,
+      0 0 80px #5b21b6;
+    animation: titlePulse 2s ease-in-out infinite;
+    white-space: nowrap;
+  }
+
+  @keyframes titlePulse {
+    0%, 100% { text-shadow: 0 0 10px #a855f7, 0 0 20px #a855f7, 0 0 40px #7c3aed, 0 0 80px #5b21b6; }
+    50% { text-shadow: 0 0 20px #c084fc, 0 0 40px #c084fc, 0 0 80px #a855f7, 0 0 120px #7c3aed; }
+  }
+
+  #gesture-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(32px, 8vw, 80px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.1s;
+    pointer-events: none;
+    text-shadow: 0 0 30px currentColor;
+    z-index: 20;
+  }
+
+  #gesture-display.show {
+    opacity: 1;
+    animation: gestureFlash 0.3s ease-out;
+  }
+
+  @keyframes gestureFlash {
+    0% { transform: translate(-50%, -50%) scale(1.4); }
+    100% { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  #gesture-emoji {
+    display: block;
+    font-size: 1.4em;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+
+  #gesture-name {
+    display: block;
+    font-size: 0.6em;
+    letter-spacing: 8px;
+  }
+
+  #status-bar {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 2px;
+  }
+
+  #legend {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    backdrop-filter: blur(4px);
+    max-width: 95vw;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    white-space: nowrap;
+  }
+
+  .legend-item .emoji { font-size: 14px; }
+
+  #error-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #1a0a2e 0%, #000 70%);
+    z-index: 100;
+    text-align: center;
+    padding: 20px;
+  }
+
+  #error-screen h1 { font-size: 48px; margin-bottom: 20px; }
+  #error-screen p { font-size: 18px; color: rgba(255,255,255,0.7); max-width: 400px; line-height: 1.6; }
+
+  #loading-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #1a0a2e 0%, #000 70%);
+    z-index: 100;
+    transition: opacity 0.5s;
+  }
+
+  #loading-screen h1 {
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: #fff;
+    text-shadow: 0 0 20px #a855f7, 0 0 40px #7c3aed;
+    margin-bottom: 30px;
+  }
+
+  .loader {
+    width: 50px; height: 50px;
+    border: 3px solid rgba(168, 85, 247, 0.2);
+    border-top-color: #a855f7;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 20px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #loading-screen p { color: rgba(255,255,255,0.5); letter-spacing: 2px; font-size: 12px; }
+
+  .shake {
+    animation: screenShake 0.4s ease-in-out;
+  }
+
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0,0); }
+    10% { transform: translate(-6px, -4px); }
+    20% { transform: translate(6px, 4px); }
+    30% { transform: translate(-4px, 6px); }
+    40% { transform: translate(4px, -6px); }
+    50% { transform: translate(-6px, 2px); }
+    60% { transform: translate(6px, -2px); }
+    70% { transform: translate(-2px, 6px); }
+    80% { transform: translate(2px, -4px); }
+    90% { transform: translate(-4px, 2px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="container">
+  <video id="video" playsinline></video>
+  <canvas id="landmark-canvas"></canvas>
+  <canvas id="effect-canvas"></canvas>
+
+  <div id="hud">
+    <div id="title">🥷 NINJA HANDS</div>
+    <div id="status-bar">SCANNING FOR HANDS...</div>
+    <div id="gesture-display">
+      <span id="gesture-emoji"></span>
+      <span id="gesture-name"></span>
+    </div>
+    <div id="legend">
+      <div class="legend-item"><span class="emoji">🤙</span> HANG LOOSE</div>
+      <div class="legend-item"><span class="emoji">✌️</span> PEACE</div>
+      <div class="legend-item"><span class="emoji">🤘</span> ROCK ON</div>
+      <div class="legend-item"><span class="emoji">👌</span> OK SIGN</div>
+      <div class="legend-item"><span class="emoji">🖐️</span> OPEN PALM</div>
+      <div class="legend-item"><span class="emoji">🤞</span> CROSSED</div>
+      <div class="legend-item"><span class="emoji">🤫</span> SILENCE</div>
+    </div>
+  </div>
+
+  <div id="loading-screen">
+    <h1>🥷 NINJA HANDS</h1>
+    <div class="loader"></div>
+    <p>LOADING HAND DETECTION...</p>
+  </div>
+
+  <div id="error-screen" style="display:none">
+    <h1>🥷</h1>
+    <p id="error-message">Camera access is required to detect your ninja hands.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+// ─── Constants ────────────────────────────────────────────────────────────────
+const GESTURE_HOLD_FRAMES = 8;
+const GESTURE_COOLDOWN_MS = 2000;
+const EFFECT_DURATION_MS  = 2200;
+
+// MediaPipe landmark indices
+const LM = {
+  WRIST: 0,
+  THUMB_CMC:1, THUMB_MCP:2, THUMB_IP:3, THUMB_TIP:4,
+  INDEX_MCP:5, INDEX_PIP:6, INDEX_DIP:7, INDEX_TIP:8,
+  MIDDLE_MCP:9, MIDDLE_PIP:10, MIDDLE_DIP:11, MIDDLE_TIP:12,
+  RING_MCP:13, RING_PIP:14, RING_DIP:15, RING_TIP:16,
+  PINKY_MCP:17, PINKY_PIP:18, PINKY_DIP:19, PINKY_TIP:20
+};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let currentGesture = null;
+let gestureHoldCount = 0;
+let lastTriggeredGesture = null;
+let lastTriggerTime = 0;
+let frameCount = 0;
+let handsDetected = 0;
+let activeEffect = null;
+let effectStartTime = 0;
+let handLandmarks = null;
+
+// ─── DOM ──────────────────────────────────────────────────────────────────────
+const video         = document.getElementById('video');
+const landmarkCanvas= document.getElementById('landmark-canvas');
+const effectCanvas  = document.getElementById('effect-canvas');
+const lCtx          = landmarkCanvas.getContext('2d');
+const eCtx          = effectCanvas.getContext('2d');
+const gestureDisplay= document.getElementById('gesture-display');
+const gestureEmoji  = document.getElementById('gesture-emoji');
+const gestureName   = document.getElementById('gesture-name');
+const statusBar     = document.getElementById('status-bar');
+const loadingScreen = document.getElementById('loading-screen');
+const errorScreen   = document.getElementById('error-screen');
+const errorMsg      = document.getElementById('error-message');
+const container     = document.getElementById('container');
+
+// ─── Resize canvases ──────────────────────────────────────────────────────────
+function resizeCanvases() {
+  landmarkCanvas.width  = window.innerWidth;
+  landmarkCanvas.height = window.innerHeight;
+  effectCanvas.width    = window.innerWidth;
+  effectCanvas.height   = window.innerHeight;
+}
+resizeCanvases();
+window.addEventListener('resize', resizeCanvases);
+
+// ─── Gesture Detection ────────────────────────────────────────────────────────
+function isFingerExtended(lms, tipIdx, mcpIdx) {
+  return lms[tipIdx].y < lms[mcpIdx].y;
+}
+
+function isThumbExtended(lms, handedness) {
+  // For mirrored display: right hand in camera = handedness "Right"
+  // Thumb extends laterally; compare tip.x vs ip.x
+  const tip = lms[LM.THUMB_TIP];
+  const ip  = lms[LM.THUMB_IP];
+  // After mirroring, left-right is swapped
+  if (handedness === 'Right') {
+    return tip.x < ip.x; // tip is more to the left (screen-left after mirror)
+  } else {
+    return tip.x > ip.x;
+  }
+}
+
+function getFingerStates(lms, handedness) {
+  return {
+    thumb:  isThumbExtended(lms, handedness),
+    index:  isFingerExtended(lms, LM.INDEX_TIP,  LM.INDEX_MCP),
+    middle: isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP),
+    ring:   isFingerExtended(lms, LM.RING_TIP,   LM.RING_MCP),
+    pinky:  isFingerExtended(lms, LM.PINKY_TIP,  LM.PINKY_MCP),
+  };
+}
+
+function isCrossedFingers(lms) {
+  // Index tip x should be close to or past middle tip x (after mirror, lower x = more right on screen)
+  const indexTip  = lms[LM.INDEX_TIP];
+  const middleTip = lms[LM.MIDDLE_TIP];
+  const indexMcp  = lms[LM.INDEX_MCP];
+  const middleMcp = lms[LM.MIDDLE_MCP];
+  // Both extended
+  if (!isFingerExtended(lms, LM.INDEX_TIP, LM.INDEX_MCP)) return false;
+  if (!isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP)) return false;
+  // Fingertips are close horizontally (crossing)
+  const tipDist = Math.abs(indexTip.x - middleTip.x);
+  const mcpDist = Math.abs(indexMcp.x - middleMcp.x);
+  return tipDist < mcpDist * 0.5;
+}
+
+function isOKSign(lms) {
+  // Thumb tip close to index tip, other fingers extended
+  const thumbTip = lms[LM.THUMB_TIP];
+  const indexTip = lms[LM.INDEX_TIP];
+  const dist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+  const middle = isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP);
+  const ring   = isFingerExtended(lms, LM.RING_TIP,   LM.RING_MCP);
+  const pinky  = isFingerExtended(lms, LM.PINKY_TIP,  LM.PINKY_MCP);
+  return dist < 0.08 && middle && ring && pinky;
+}
+
+function classifyGesture(lms, handedness) {
+  const f = getFingerStates(lms, handedness);
+
+  // OK sign — check before others since it involves thumb+index
+  if (isOKSign(lms)) return 'OK_SIGN';
+
+  // Crossed fingers
+  if (isCrossedFingers(lms) && !f.ring && !f.pinky && !f.thumb) return 'CROSSED';
+
+  // Open palm — all 5 extended
+  if (f.thumb && f.index && f.middle && f.ring && f.pinky) return 'OPEN_PALM';
+
+  // Hang loose — thumb + pinky, others closed
+  if (f.thumb && !f.index && !f.middle && !f.ring && f.pinky) return 'HANG_LOOSE';
+
+  // Peace/Victory — index + middle, others closed
+  if (!f.thumb && f.index && f.middle && !f.ring && !f.pinky) return 'PEACE';
+
+  // Rock On / Devil Horns — index + pinky, middle+ring+thumb closed
+  if (!f.thumb && f.index && !f.middle && !f.ring && f.pinky) return 'ROCK_ON';
+
+  // Silence / pointing — index only
+  if (!f.thumb && f.index && !f.middle && !f.ring && !f.pinky) return 'SILENCE';
+
+  return null;
+}
+
+// ─── Gesture metadata ─────────────────────────────────────────────────────────
+const GESTURES = {
+  HANG_LOOSE: { emoji: '🤙', name: 'HANG LOOSE',  color: '#a855f7' },
+  PEACE:      { emoji: '✌️',  name: 'PEACE',       color: '#22c55e' },
+  ROCK_ON:    { emoji: '🤘', name: 'ROCK ON',     color: '#ef4444' },
+  OK_SIGN:    { emoji: '👌', name: 'OK SIGN',     color: '#06b6d4' },
+  OPEN_PALM:  { emoji: '🖐️',  name: 'OPEN PALM',  color: '#ffffff' },
+  CROSSED:    { emoji: '🤞', name: 'CROSSED',     color: '#fbbf24' },
+  SILENCE:    { emoji: '🤫', name: 'SILENCE',     color: '#94a3b8' },
+};
+
+// ─── Effects ──────────────────────────────────────────────────────────────────
+class Effect {
+  constructor(type, handPos) {
+    this.type     = type;
+    this.handPos  = handPos; // {x, y} normalized 0-1
+    this.start    = performance.now();
+    this.duration = EFFECT_DURATION_MS;
+    this.particles= [];
+    this.init();
+  }
+
+  get progress() {
+    return Math.min(1, (performance.now() - this.start) / this.duration);
+  }
+  get alive() { return this.progress < 1; }
+
+  init() {
+    const W = effectCanvas.width, H = effectCanvas.height;
+    if (this.type === 'FIRE') {
+      for (let i = 0; i < 120; i++) {
+        this.particles.push({
+          x: Math.random() * W,
+          y: H + Math.random() * 40,
+          vx: (Math.random() - 0.5) * 3,
+          vy: -(2 + Math.random() * 5),
+          life: Math.random(),
+          size: 4 + Math.random() * 12,
+          hue: 10 + Math.random() * 40,
+        });
+      }
+    }
+    if (this.type === 'SPARKLES') {
+      for (let i = 0; i < 80; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 6;
+        this.particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          size: 2 + Math.random() * 6,
+          gold: Math.random() > 0.4,
+        });
+      }
+    }
+    if (this.type === 'MATRIX') {
+      const cols = Math.floor(W / 16);
+      this.columns = [];
+      for (let i = 0; i < cols; i++) {
+        if (Math.random() > 0.4) {
+          this.columns.push({
+            x: i * 16,
+            y: -Math.random() * H,
+            speed: 2 + Math.random() * 4,
+            chars: Array.from({length: 30}, () =>
+              String.fromCharCode(0x30A0 + Math.floor(Math.random() * 96))
+            ),
+          });
+        }
+      }
+    }
+    if (this.type === 'LIGHTNING') {
+      this.bolts = [];
+      const W = effectCanvas.width, H = effectCanvas.height;
+      const corners = [[0,0],[W,0],[0,H],[W,H],[0,H/2],[W,H/2]];
+      for (let i = 0; i < 6; i++) {
+        const corner = corners[i % corners.length];
+        this.bolts.push(this.makeBolt(corner[0], corner[1], W/2, H/2));
+      }
+    }
+  }
+
+  makeBolt(x1, y1, x2, y2) {
+    const pts = [{x:x1,y:y1}];
+    const steps = 8 + Math.floor(Math.random() * 6);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      pts.push({
+        x: x1 + (x2-x1)*t + (Math.random()-0.5)*120,
+        y: y1 + (y2-y1)*t + (Math.random()-0.5)*120,
+      });
+    }
+    pts.push({x:x2,y:y2});
+    return pts;
+  }
+
+  draw(ctx) {
+    const p = this.progress;
+    const fade = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+    const W = ctx.canvas.width, H = ctx.canvas.height;
+
+    switch (this.type) {
+      case 'LIGHTNING': this.drawLightning(ctx, fade, W, H); break;
+      case 'MATRIX':    this.drawMatrix(ctx, fade, W, H);    break;
+      case 'FIRE':      this.drawFire(ctx, fade, W, H);      break;
+      case 'PORTAL':    this.drawPortal(ctx, fade, p, W, H); break;
+      case 'SHOCKWAVE': this.drawShockwave(ctx, fade, p, W, H); break;
+      case 'SPARKLES':  this.drawSparkles(ctx, fade, W, H);  break;
+      case 'SPOTLIGHT': this.drawSpotlight(ctx, fade, p, W, H); break;
+    }
+  }
+
+  drawLightning(ctx, fade, W, H) {
+    const p = this.progress;
+    // redraw bolts every frame for flicker
+    if (Math.random() > 0.3) {
+      this.bolts = [];
+      const corners = [[0,0],[W,0],[0,H],[W,H],[0,H/2],[W,H/2]];
+      for (let i = 0; i < 6; i++) {
+        const corner = corners[i % corners.length];
+        this.bolts.push(this.makeBolt(corner[0], corner[1], W/2, H/2));
+      }
+    }
+    for (const bolt of this.bolts) {
+      ctx.beginPath();
+      ctx.moveTo(bolt[0].x, bolt[0].y);
+      for (let i = 1; i < bolt.length; i++) ctx.lineTo(bolt[i].x, bolt[i].y);
+      ctx.strokeStyle = `rgba(220, 180, 255, ${fade * 0.9})`;
+      ctx.lineWidth = 1.5 + Math.random() * 2;
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 15;
+      ctx.stroke();
+      // inner bright core
+      ctx.beginPath();
+      ctx.moveTo(bolt[0].x, bolt[0].y);
+      for (let i = 1; i < bolt.length; i++) ctx.lineTo(bolt[i].x, bolt[i].y);
+      ctx.strokeStyle = `rgba(255,255,255,${fade * 0.7})`;
+      ctx.lineWidth = 0.5;
+      ctx.shadowBlur = 5;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // purple flash
+    ctx.fillStyle = `rgba(100,30,200,${fade * 0.12 * (Math.random() > 0.5 ? 1 : 0.3)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  drawMatrix(ctx, fade, W, H) {
+    ctx.fillStyle = `rgba(0,0,0,0.15)`;
+    ctx.fillRect(0,0,W,H);
+    ctx.font = '14px Courier New';
+    for (const col of this.columns) {
+      col.y += col.speed;
+      if (col.y > H + 200) col.y = -100;
+      for (let i = 0; i < col.chars.length; i++) {
+        const alpha = i === col.chars.length-1 ? fade : fade * (0.1 + (i / col.chars.length) * 0.5);
+        const brightness = i === col.chars.length-1 ? 255 : 100 + i * 4;
+        ctx.fillStyle = `rgba(0, ${brightness}, 0, ${alpha})`;
+        ctx.fillText(col.chars[i], col.x, col.y - i * 16);
+        // occasionally mutate char
+        if (Math.random() > 0.97) {
+          col.chars[i] = String.fromCharCode(0x30A0 + Math.floor(Math.random() * 96));
+        }
+      }
+    }
+  }
+
+  drawFire(ctx, fade, W, H) {
+    const dt = 0.016;
+    for (const p of this.particles) {
+      p.x  += p.vx;
+      p.y  += p.vy;
+      p.vy += 0.05; // slight gravity
+      p.vx += (Math.random()-0.5)*0.3;
+      p.life -= 0.012;
+      if (p.life <= 0 || p.y < -50) {
+        p.x = Math.random() * W;
+        p.y = H + 10;
+        p.vy = -(2 + Math.random() * 5);
+        p.life = 0.8 + Math.random() * 0.2;
+        p.hue = 10 + Math.random() * 40;
+      }
+      const alpha = p.life * fade;
+      const sat = 80 + p.life * 20;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2);
+      ctx.fillStyle = `hsla(${p.hue}, ${sat}%, ${50 + (1-p.life)*30}%, ${alpha * 0.8})`;
+      ctx.shadowColor = `hsl(${p.hue}, 100%, 60%)`;
+      ctx.shadowBlur = 8;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    // red screen tint flicker
+    ctx.fillStyle = `rgba(200,0,0,${fade * 0.08 * (0.5 + Math.random()*0.5)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  drawPortal(ctx, fade, p, W, H) {
+    const cx = W/2, cy = H/2;
+    const maxR = Math.min(W,H) * 0.45;
+    const rings = 8;
+    const rot = p * Math.PI * 4;
+    for (let i = rings; i >= 0; i--) {
+      const r = (i / rings) * maxR * Math.min(1, p * 3);
+      const hue = 270 + (i / rings) * 60 + rot * 30;
+      const alpha = fade * (0.3 + (1 - i/rings) * 0.6);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = `hsla(${hue}, 90%, 65%, ${alpha})`;
+      ctx.lineWidth = 2 + (1 - i/rings) * 3;
+      ctx.shadowColor = `hsl(${hue}, 90%, 65%)`;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+    }
+    // rotating spokes
+    for (let i = 0; i < 6; i++) {
+      const angle = rot + (i / 6) * Math.PI * 2;
+      const r = maxR * Math.min(1, p * 2);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(angle)*r, cy + Math.sin(angle)*r);
+      ctx.strokeStyle = `rgba(0,220,220,${fade*0.3})`;
+      ctx.lineWidth = 1;
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // center glow
+    const grd = ctx.createRadialGradient(cx,cy,0,cx,cy,maxR*0.3);
+    grd.addColorStop(0, `rgba(100,0,200,${fade*0.5})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  drawShockwave(ctx, fade, p, W, H) {
+    const cx = W/2, cy = H/2;
+    const maxR = Math.max(W,H);
+    const r = p * maxR;
+    // expanding ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(255,255,255,${(1-p) * fade * 0.8})`;
+    ctx.lineWidth = 8 * (1-p) + 2;
+    ctx.shadowColor = '#fff';
+    ctx.shadowBlur = 20;
+    ctx.stroke();
+    // secondary ring
+    const r2 = Math.max(0, p * maxR - 60);
+    if (r2 > 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r2, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(150,200,255,${(1-p)*fade*0.5})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // white flash at start
+    if (p < 0.15) {
+      ctx.fillStyle = `rgba(255,255,255,${(1 - p/0.15) * 0.6})`;
+      ctx.fillRect(0,0,W,H);
+    }
+  }
+
+  drawSparkles(ctx, fade, W, H) {
+    for (const sp of this.particles) {
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vy += 0.08; // gravity
+      sp.life -= 0.018;
+      if (sp.life <= 0) {
+        sp.x = Math.random() * W;
+        sp.y = Math.random() * H;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 6;
+        sp.vx = Math.cos(angle) * speed;
+        sp.vy = Math.sin(angle) * speed;
+        sp.life = 0.6 + Math.random() * 0.4;
+        sp.gold = Math.random() > 0.4;
+      }
+      const alpha = sp.life * fade;
+      // Draw star shape
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.life * Math.PI);
+      ctx.beginPath();
+      const pts = 4, outer = sp.size, inner = sp.size * 0.4;
+      for (let i = 0; i < pts * 2; i++) {
+        const r2 = i % 2 === 0 ? outer : inner;
+        const a = (i / (pts * 2)) * Math.PI * 2;
+        i === 0 ? ctx.moveTo(Math.cos(a)*r2, Math.sin(a)*r2)
+                : ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2);
+      }
+      ctx.closePath();
+      ctx.fillStyle = sp.gold
+        ? `rgba(251, 191, 36, ${alpha})`
+        : `rgba(255, 255, 255, ${alpha})`;
+      ctx.shadowColor = sp.gold ? '#fbbf24' : '#fff';
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+    // golden shimmer overlay
+    const t = performance.now() / 1000;
+    ctx.fillStyle = `rgba(251,191,36,${fade * 0.04 * (0.5 + 0.5*Math.sin(t*8))})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  drawSpotlight(ctx, fade, p, W, H) {
+    // dark overlay with hole
+    const hx = this.handPos ? (1 - this.handPos.x) * W : W/2;
+    const hy = this.handPos ? this.handPos.y * H : H/2;
+    const r = Math.min(W,H) * 0.2;
+
+    ctx.fillStyle = `rgba(0,0,0,${fade * 0.88})`;
+    ctx.fillRect(0,0,W,H);
+    // cut out spotlight
+    const grd = ctx.createRadialGradient(hx,hy,0,hx,hy,r);
+    grd.addColorStop(0, `rgba(0,0,0,${fade * 0.88})`);
+    grd.addColorStop(0.6, `rgba(0,0,0,${fade * 0.88})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    // Use destination-out to punch a hole
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(hx, hy, r*1.5, 0, Math.PI*2);
+    const clearGrd = ctx.createRadialGradient(hx,hy,0,hx,hy,r*1.5);
+    clearGrd.addColorStop(0, `rgba(0,0,0,${fade})`);
+    clearGrd.addColorStop(0.5, `rgba(0,0,0,${fade * 0.7})`);
+    clearGrd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = clearGrd;
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+// ─── Gesture trigger ──────────────────────────────────────────────────────────
+function triggerGesture(name, handPos) {
+  const meta = GESTURES[name];
+  if (!meta) return;
+
+  // Show gesture name
+  gestureEmoji.textContent = meta.emoji;
+  gestureName.textContent  = meta.name;
+  gestureDisplay.style.color = meta.color;
+  gestureDisplay.classList.remove('show');
+  void gestureDisplay.offsetWidth;
+  gestureDisplay.classList.add('show');
+  setTimeout(() => gestureDisplay.classList.remove('show'), 1800);
+
+  // Pick effect
+  const effectMap = {
+    HANG_LOOSE: 'LIGHTNING',
+    PEACE:      'MATRIX',
+    ROCK_ON:    'FIRE',
+    OK_SIGN:    'PORTAL',
+    OPEN_PALM:  'SHOCKWAVE',
+    CROSSED:    'SPARKLES',
+    SILENCE:    'SPOTLIGHT',
+  };
+
+  activeEffect = new Effect(effectMap[name], handPos);
+  effectStartTime = performance.now();
+
+  // Screen shake for shockwave
+  if (name === 'OPEN_PALM') {
+    container.classList.add('shake');
+    setTimeout(() => container.classList.remove('shake'), 500);
+  }
+
+  // Screen flicker for rock on
+  if (name === 'ROCK_ON') {
+    let flickers = 0;
+    const flicker = () => {
+      if (flickers++ > 6) return;
+      container.style.filter = `brightness(${1.5 + Math.random()}) saturate(2) hue-rotate(${-20 + Math.random()*20}deg)`;
+      setTimeout(() => {
+        container.style.filter = '';
+        setTimeout(flicker, 80 + Math.random()*60);
+      }, 40 + Math.random()*40);
+    };
+    flicker();
+  }
+}
+
+// ─── Main render loop ─────────────────────────────────────────────────────────
+function renderLoop() {
+  requestAnimationFrame(renderLoop);
+
+  // Clear landmark canvas
+  lCtx.clearRect(0, 0, landmarkCanvas.width, landmarkCanvas.height);
+
+  // Draw landmarks
+  if (handLandmarks) {
+    drawHandLandmarks(lCtx, handLandmarks);
+  }
+
+  // Draw / tick effect
+  if (activeEffect) {
+    if (activeEffect.alive) {
+      eCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+      activeEffect.draw(eCtx);
+    } else {
+      eCtx.clearRect(0, 0, effectCanvas.width, effectCanvas.height);
+      activeEffect = null;
+    }
+  }
+}
+
+function drawHandLandmarks(ctx, lmsArray) {
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const connections = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],
+    [13,17],[17,18],[18,19],[19,20],
+    [0,17]
+  ];
+
+  for (const lms of lmsArray) {
+    // Draw connections
+    ctx.strokeStyle = 'rgba(0, 255, 120, 0.6)';
+    ctx.lineWidth = 1.5;
+    for (const [a,b] of connections) {
+      ctx.beginPath();
+      ctx.moveTo(lms[a].x * W, lms[a].y * H);
+      ctx.lineTo(lms[b].x * W, lms[b].y * H);
+      ctx.stroke();
+    }
+    // Draw dots
+    for (let i = 0; i < lms.length; i++) {
+      const x = lms[i].x * W, y = lms[i].y * H;
+      ctx.beginPath();
+      ctx.arc(x, y, i === 0 ? 5 : 3, 0, Math.PI*2);
+      ctx.fillStyle = i === 0 ? 'rgba(0,255,120,0.9)' : 'rgba(0,255,180,0.8)';
+      ctx.shadowColor = '#00ff78';
+      ctx.shadowBlur = 6;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ─── MediaPipe setup ──────────────────────────────────────────────────────────
+function initMediaPipe() {
+  const hands = new Hands({
+    locateFile: (file) =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+
+  hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.6,
+  });
+
+  hands.onResults(onResults);
+
+  // Request camera
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+    .then(stream => {
+      video.srcObject = stream;
+      video.play();
+      video.style.opacity = '1';
+
+      const camera = new Camera(video, {
+        onFrame: async () => {
+          await hands.send({ image: video });
+        },
+        width: 1280,
+        height: 720,
+      });
+      camera.start();
+
+      loadingScreen.style.opacity = '0';
+      setTimeout(() => loadingScreen.style.display = 'none', 600);
+    })
+    .catch(err => {
+      loadingScreen.style.display = 'none';
+      errorScreen.style.display  = 'flex';
+      if (err.name === 'NotAllowedError') {
+        errorMsg.textContent = 'Camera access was denied. Please allow camera access and reload.';
+      } else if (err.name === 'NotFoundError') {
+        errorMsg.textContent = 'No camera found on this device.';
+      } else {
+        errorMsg.textContent = `Camera error: ${err.message}`;
+      }
+    });
+}
+
+function onResults(results) {
+  frameCount++;
+  handLandmarks = null;
+
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+    handsDetected = 0;
+    gestureHoldCount = 0;
+    currentGesture = null;
+    statusBar.textContent = 'SCANNING FOR HANDS...';
+    return;
+  }
+
+  handsDetected = results.multiHandLandmarks.length;
+  handLandmarks = results.multiHandLandmarks;
+  statusBar.textContent = `HAND DETECTED · FRAME ${frameCount}`;
+
+  const lms  = results.multiHandLandmarks[0];
+  const hand = results.multiHandedness[0]?.label ?? 'Right';
+  const gesture = classifyGesture(lms, hand);
+
+  // Get hand center for spotlight
+  const handPos = {
+    x: lms[LM.WRIST].x,
+    y: lms[LM.INDEX_TIP].y,
+  };
+
+  if (gesture === currentGesture && gesture !== null) {
+    gestureHoldCount++;
+  } else {
+    currentGesture = gesture;
+    gestureHoldCount = 1;
+  }
+
+  statusBar.textContent = gesture
+    ? `${GESTURES[gesture]?.emoji ?? ''} ${gesture} (${gestureHoldCount}/${GESTURE_HOLD_FRAMES})`
+    : `HAND DETECTED · FRAME ${frameCount}`;
+
+  const now = performance.now();
+  if (
+    gestureHoldCount >= GESTURE_HOLD_FRAMES &&
+    gesture !== null &&
+    !(gesture === lastTriggeredGesture && now - lastTriggerTime < GESTURE_COOLDOWN_MS)
+  ) {
+    lastTriggeredGesture = gesture;
+    lastTriggerTime = now;
+    gestureHoldCount = 0;
+    triggerGesture(gesture, handPos);
+  }
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+// Wait for MediaPipe scripts to load
+window.addEventListener('load', () => {
+  setTimeout(initMediaPipe, 500);
+  renderLoop();
+});
+</script>
+</body>
+</html>
