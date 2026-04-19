@@ -1,4 +1,4 @@
-# 🥷 Ninja Hands
+# 🥷 Jutsu
 
 A browser-based hand gesture detector that triggers dramatic visual effects using your webcam. No installs, no servers — pure client-side magic.
 
