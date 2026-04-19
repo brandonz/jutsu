@@ -252,6 +252,8 @@
       <div class="legend-item"><span class="emoji">🖐️</span> OPEN PALM</div>
       <div class="legend-item"><span class="emoji">🤞</span> CROSSED</div>
       <div class="legend-item"><span class="emoji">🤫</span> SILENCE</div>
+      <div class="legend-item"><span class="emoji">🌌</span> UNLIMITED VOID</div>
+      <div class="legend-item"><span class="emoji">🍃</span> KAGE BUNSHIN</div>
     </div>
   </div>
 
@@ -352,18 +354,44 @@ function getFingerStates(lms, handedness) {
 }
 
 function isCrossedFingers(lms) {
-  // Index tip x should be close to or past middle tip x (after mirror, lower x = more right on screen)
+  // Index tip crosses OVER middle: tips close together, index tip has smaller x than middle tip in camera space
   const indexTip  = lms[LM.INDEX_TIP];
   const middleTip = lms[LM.MIDDLE_TIP];
   const indexMcp  = lms[LM.INDEX_MCP];
   const middleMcp = lms[LM.MIDDLE_MCP];
-  // Both extended
   if (!isFingerExtended(lms, LM.INDEX_TIP, LM.INDEX_MCP)) return false;
   if (!isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP)) return false;
-  // Fingertips are close horizontally (crossing)
   const tipDist = Math.abs(indexTip.x - middleTip.x);
   const mcpDist = Math.abs(indexMcp.x - middleMcp.x);
-  return tipDist < mcpDist * 0.5;
+  // Tips are close AND index tip is to the left of middle tip in camera space (index crossed over middle)
+  return tipDist < mcpDist * 0.5 && indexTip.x < middleTip.x;
+}
+
+function isGojoSeal(lms) {
+  // Middle tip crosses OVER index: tips close, middle tip has smaller x than index tip in camera space
+  // (visually: middle appears to the LEFT of index after mirror = opposite of CROSSED)
+  const indexTip  = lms[LM.INDEX_TIP];
+  const middleTip = lms[LM.MIDDLE_TIP];
+  const indexMcp  = lms[LM.INDEX_MCP];
+  const middleMcp = lms[LM.MIDDLE_MCP];
+  if (!isFingerExtended(lms, LM.INDEX_TIP, LM.INDEX_MCP)) return false;
+  if (!isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP)) return false;
+  const tipDist = Math.abs(indexTip.x - middleTip.x);
+  const mcpDist = Math.abs(indexMcp.x - middleMcp.x);
+  // Tips are close AND middle tip is to the left of index tip in camera space (middle crossed over index)
+  return tipDist < mcpDist * 0.5 && middleTip.x < indexTip.x;
+}
+
+function isRamSeal(lms) {
+  // Index and middle both extended and pressed together (tips close), ring/pinky/thumb closed
+  if (!isFingerExtended(lms, LM.INDEX_TIP,  LM.INDEX_MCP))  return false;
+  if (!isFingerExtended(lms, LM.MIDDLE_TIP, LM.MIDDLE_MCP)) return false;
+  if (isFingerExtended(lms,  LM.RING_TIP,   LM.RING_MCP))   return false;
+  if (isFingerExtended(lms,  LM.PINKY_TIP,  LM.PINKY_MCP))  return false;
+  const indexTip  = lms[LM.INDEX_TIP];
+  const middleTip = lms[LM.MIDDLE_TIP];
+  const dist = Math.hypot(indexTip.x - middleTip.x, indexTip.y - middleTip.y);
+  return dist < 0.05;
 }
 
 function isOKSign(lms) {
@@ -383,7 +411,10 @@ function classifyGesture(lms, handedness) {
   // OK sign — check before others since it involves thumb+index
   if (isOKSign(lms)) return 'OK_SIGN';
 
-  // Crossed fingers
+  // Gojo domain expansion — middle crosses OVER index (check before CROSSED)
+  if (isGojoSeal(lms) && !f.ring && !f.pinky && !f.thumb) return 'GOJO_DOMAIN';
+
+  // Crossed fingers — index crosses OVER middle
   if (isCrossedFingers(lms) && !f.ring && !f.pinky && !f.thumb) return 'CROSSED';
 
   // Open palm — all 5 extended
@@ -392,7 +423,10 @@ function classifyGesture(lms, handedness) {
   // Hang loose — thumb + pinky, others closed
   if (f.thumb && !f.index && !f.middle && !f.ring && f.pinky) return 'HANG_LOOSE';
 
-  // Peace/Victory — index + middle, others closed
+  // Ram seal — index + middle pressed together (check before Peace)
+  if (!f.thumb && f.index && f.middle && !f.ring && !f.pinky && isRamSeal(lms)) return 'RAM_SEAL';
+
+  // Peace/Victory — index + middle spread apart, others closed
   if (!f.thumb && f.index && f.middle && !f.ring && !f.pinky) return 'PEACE';
 
   // Rock On / Devil Horns — index + pinky, middle+ring+thumb closed
@@ -406,13 +440,15 @@ function classifyGesture(lms, handedness) {
 
 // ─── Gesture metadata ─────────────────────────────────────────────────────────
 const GESTURES = {
-  HANG_LOOSE: { emoji: '🤙', name: 'HANG LOOSE',  color: '#a855f7' },
-  PEACE:      { emoji: '✌️',  name: 'PEACE',       color: '#22c55e' },
-  ROCK_ON:    { emoji: '🤘', name: 'ROCK ON',     color: '#ef4444' },
-  OK_SIGN:    { emoji: '👌', name: 'OK SIGN',     color: '#06b6d4' },
-  OPEN_PALM:  { emoji: '🖐️',  name: 'OPEN PALM',  color: '#ffffff' },
-  CROSSED:    { emoji: '🤞', name: 'CROSSED',     color: '#fbbf24' },
-  SILENCE:    { emoji: '🤫', name: 'SILENCE',     color: '#94a3b8' },
+  HANG_LOOSE:  { emoji: '🤙', name: 'HANG LOOSE',            color: '#a855f7' },
+  PEACE:       { emoji: '✌️',  name: 'PEACE',                 color: '#22c55e' },
+  ROCK_ON:     { emoji: '🤘', name: 'ROCK ON',               color: '#ef4444' },
+  OK_SIGN:     { emoji: '👌', name: 'OK SIGN',               color: '#06b6d4' },
+  OPEN_PALM:   { emoji: '🖐️',  name: 'OPEN PALM',            color: '#ffffff' },
+  CROSSED:     { emoji: '🤞', name: 'CROSSED',               color: '#fbbf24' },
+  SILENCE:     { emoji: '🤫', name: 'SILENCE',               color: '#94a3b8' },
+  GOJO_DOMAIN: { emoji: '🌌', name: 'UNLIMITED VOID',        color: '#c4b5fd' },
+  RAM_SEAL:    { emoji: '🍃', name: 'KAGE BUNSHIN NO JUTSU', color: '#4ade80' },
 };
 
 // ─── Effects ──────────────────────────────────────────────────────────────────
@@ -421,7 +457,9 @@ class Effect {
     this.type     = type;
     this.handPos  = handPos; // {x, y} normalized 0-1
     this.start    = performance.now();
-    this.duration = EFFECT_DURATION_MS;
+    this.duration = type === 'UNLIMITED_VOID' ? 4000
+                  : type === 'SHADOW_CLONE'   ? 3000
+                  : EFFECT_DURATION_MS;
     this.particles= [];
     this.init();
   }
@@ -486,6 +524,67 @@ class Effect {
         this.bolts.push(this.makeBolt(corner[0], corner[1], W/2, H/2));
       }
     }
+    if (this.type === 'UNLIMITED_VOID') {
+      // Drifting geometric shapes
+      const shapes = ['circle', 'triangle', 'square'];
+      for (let i = 0; i < 60; i++) {
+        this.particles.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.00025,
+          vy: (Math.random() - 0.5) * 0.00025,
+          size: 6 + Math.random() * 28,
+          shape: shapes[Math.floor(Math.random() * 3)],
+          opacity: 0.1 + Math.random() * 0.55,
+          rotation: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.008,
+        });
+      }
+      // Drifting text fragments
+      this.textFragments = [];
+      const texts = ['∞', 'limitless', 'void', '∞', 'void', 'limitless', '∞', 'limitless'];
+      for (let i = 0; i < texts.length; i++) {
+        this.textFragments.push({
+          text: texts[i],
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.0001,
+          vy: (Math.random() - 0.5) * 0.0001,
+          opacity: 0,
+          targetOpacity: 0.25 + Math.random() * 0.45,
+          size: 14 + Math.random() * 28,
+        });
+      }
+    }
+    if (this.type === 'SHADOW_CLONE') {
+      const W = effectCanvas.width, H = effectCanvas.height;
+      // Falling leaf particles
+      for (let i = 0; i < 45; i++) {
+        this.particles.push({
+          x: Math.random() * W,
+          y: -Math.random() * 150,
+          vx: (Math.random() - 0.5) * 1.8,
+          vy: 1.2 + Math.random() * 3,
+          rotation: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.12,
+          size: 5 + Math.random() * 9,
+          opacity: 0.6 + Math.random() * 0.4,
+        });
+      }
+      // Smoke puffs from center
+      this.smokePuffs = [];
+      for (let i = 0; i < 7; i++) {
+        const angle = (i / 7) * Math.PI * 2;
+        const dist = 15 + Math.random() * 70;
+        this.smokePuffs.push({
+          x: W/2 + Math.cos(angle) * dist,
+          y: H/2 + Math.sin(angle) * dist,
+          r: 8 + Math.random() * 20,
+          maxR: 70 + Math.random() * 90,
+          opacity: 0.55 + Math.random() * 0.2,
+        });
+      }
+    }
   }
 
   makeBolt(x1, y1, x2, y2) {
@@ -508,13 +607,15 @@ class Effect {
     const W = ctx.canvas.width, H = ctx.canvas.height;
 
     switch (this.type) {
-      case 'LIGHTNING': this.drawLightning(ctx, fade, W, H); break;
-      case 'MATRIX':    this.drawMatrix(ctx, fade, W, H);    break;
-      case 'FIRE':      this.drawFire(ctx, fade, W, H);      break;
-      case 'PORTAL':    this.drawPortal(ctx, fade, p, W, H); break;
-      case 'SHOCKWAVE': this.drawShockwave(ctx, fade, p, W, H); break;
-      case 'SPARKLES':  this.drawSparkles(ctx, fade, W, H);  break;
-      case 'SPOTLIGHT': this.drawSpotlight(ctx, fade, p, W, H); break;
+      case 'LIGHTNING':      this.drawLightning(ctx, fade, W, H);         break;
+      case 'MATRIX':         this.drawMatrix(ctx, fade, W, H);            break;
+      case 'FIRE':           this.drawFire(ctx, fade, W, H);              break;
+      case 'PORTAL':         this.drawPortal(ctx, fade, p, W, H);         break;
+      case 'SHOCKWAVE':      this.drawShockwave(ctx, fade, p, W, H);      break;
+      case 'SPARKLES':       this.drawSparkles(ctx, fade, W, H);          break;
+      case 'SPOTLIGHT':      this.drawSpotlight(ctx, fade, p, W, H);      break;
+      case 'UNLIMITED_VOID': this.drawUnlimitedVoid(ctx, fade, p, W, H);  break;
+      case 'SHADOW_CLONE':   this.drawShadowClone(ctx, fade, p, W, H);    break;
     }
   }
 
@@ -740,6 +841,148 @@ class Effect {
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
+
+  drawUnlimitedVoid(ctx, fade, p, W, H) {
+    // Deep dark overlay — dims the webcam feed
+    const revealFade = Math.min(1, p * 6);
+    ctx.fillStyle = `rgba(4,0,12,${0.85 * revealFade * fade})`;
+    ctx.fillRect(0, 0, W, H);
+
+    // Deep purple space tint
+    ctx.fillStyle = `rgba(18,0,38,${0.45 * fade})`;
+    ctx.fillRect(0, 0, W, H);
+
+    // Pulsing radial glow from center (white/blue)
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 550);
+    const glowR = Math.min(W, H) * (0.22 + 0.06 * pulse);
+    const grd = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, glowR);
+    grd.addColorStop(0, `rgba(210, 230, 255, ${(0.5 + 0.2 * pulse) * fade})`);
+    grd.addColorStop(0.35, `rgba(100, 110, 220, ${0.18 * fade})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+
+    // Drifting geometric shapes
+    for (const pt of this.particles) {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.rotation += pt.rotSpeed;
+      if (pt.x < -0.12) pt.x = 1.12;
+      if (pt.x > 1.12)  pt.x = -0.12;
+      if (pt.y < -0.12) pt.y = 1.12;
+      if (pt.y > 1.12)  pt.y = -0.12;
+
+      ctx.save();
+      ctx.translate(pt.x * W, pt.y * H);
+      ctx.rotate(pt.rotation);
+      ctx.strokeStyle = `rgba(255,255,255,${pt.opacity * fade})`;
+      ctx.lineWidth = 1;
+      ctx.shadowColor = 'rgba(160,190,255,0.9)';
+      ctx.shadowBlur = 7;
+
+      if (pt.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, pt.size / 2, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (pt.shape === 'triangle') {
+        ctx.beginPath();
+        ctx.moveTo(0, -pt.size / 2);
+        ctx.lineTo(pt.size / 2, pt.size / 2);
+        ctx.lineTo(-pt.size / 2, pt.size / 2);
+        ctx.closePath();
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size);
+      }
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+
+    // Drifting text fragments
+    for (const tf of this.textFragments) {
+      tf.x += tf.vx;
+      tf.y += tf.vy;
+      // Fade in/out toward target
+      tf.opacity += (tf.targetOpacity - tf.opacity) * 0.025;
+      if (Math.random() > 0.993) {
+        tf.targetOpacity = tf.targetOpacity > 0.15 ? 0 : 0.25 + Math.random() * 0.45;
+      }
+      ctx.font = `900 ${tf.size}px Courier New`;
+      ctx.fillStyle = `rgba(255,255,255,${tf.opacity * fade})`;
+      ctx.shadowColor = 'rgba(200,220,255,0.9)';
+      ctx.shadowBlur = 10;
+      ctx.fillText(tf.text, tf.x * W, tf.y * H);
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  drawShadowClone(ctx, fade, p, W, H) {
+    // White flash at the start
+    if (p < 0.1) {
+      ctx.fillStyle = `rgba(255,255,255,${(1 - p / 0.1) * 0.85 * fade})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Ghost copies of webcam feed (green-tinted afterimages)
+    const offsets = [[-28, -16], [28, 16], [-18, 28], [22, -22]];
+    for (let i = 0; i < offsets.length; i++) {
+      const ghostFade = Math.max(0, 1 - p * 1.4);
+      const alpha = (0.28 + i * 0.06) * fade * ghostFade;
+      if (alpha <= 0.01) continue;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(offsets[i][0], offsets[i][1]);
+      // Match the CSS scaleX(-1) mirror on the video element
+      ctx.translate(W, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, W, H);
+      ctx.restore();
+
+      // Green tint overlay on each ghost
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.fillStyle = 'rgba(30,200,70,1)';
+      ctx.translate(offsets[i][0], offsets[i][1]);
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Expanding smoke puffs from center
+    for (const sp of this.smokePuffs) {
+      sp.r += (sp.maxR - sp.r) * 0.07;
+      sp.opacity = Math.max(0, sp.opacity - 0.012);
+      if (sp.opacity <= 0.01) continue;
+      const grd = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, sp.r);
+      grd.addColorStop(0, `rgba(210,215,210,${sp.opacity * fade})`);
+      grd.addColorStop(0.6, `rgba(170,175,170,${sp.opacity * fade * 0.5})`);
+      grd.addColorStop(1, 'rgba(140,145,140,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Falling green leaf shapes from top
+    for (const lf of this.particles) {
+      lf.x += lf.vx;
+      lf.y += lf.vy;
+      lf.rotation += lf.rotSpeed;
+      if (lf.y > H + 20) lf.y = -10;
+
+      ctx.save();
+      ctx.translate(lf.x, lf.y);
+      ctx.rotate(lf.rotation);
+      ctx.fillStyle = `rgba(50,205,60,${lf.opacity * fade})`;
+      ctx.shadowColor = '#22c55e';
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, lf.size / 2, lf.size, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+  }
 }
 
 // ─── Gesture trigger ──────────────────────────────────────────────────────────
@@ -758,13 +1001,15 @@ function triggerGesture(name, handPos) {
 
   // Pick effect
   const effectMap = {
-    HANG_LOOSE: 'LIGHTNING',
-    PEACE:      'MATRIX',
-    ROCK_ON:    'FIRE',
-    OK_SIGN:    'PORTAL',
-    OPEN_PALM:  'SHOCKWAVE',
-    CROSSED:    'SPARKLES',
-    SILENCE:    'SPOTLIGHT',
+    HANG_LOOSE:  'LIGHTNING',
+    PEACE:       'MATRIX',
+    ROCK_ON:     'FIRE',
+    OK_SIGN:     'PORTAL',
+    OPEN_PALM:   'SHOCKWAVE',
+    CROSSED:     'SPARKLES',
+    SILENCE:     'SPOTLIGHT',
+    GOJO_DOMAIN: 'UNLIMITED_VOID',
+    RAM_SEAL:    'SHADOW_CLONE',
   };
 
   activeEffect = new Effect(effectMap[name], handPos);
@@ -774,6 +1019,12 @@ function triggerGesture(name, handPos) {
   if (name === 'OPEN_PALM') {
     container.classList.add('shake');
     setTimeout(() => container.classList.remove('shake'), 500);
+  }
+
+  // Desaturation + void atmosphere for unlimited void
+  if (name === 'GOJO_DOMAIN') {
+    container.style.filter = 'saturate(0.15)';
+    setTimeout(() => { container.style.filter = ''; }, 4000);
   }
 
   // Screen flicker for rock on
